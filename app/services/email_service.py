@@ -1,8 +1,25 @@
+import socket
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
 from app.utils.config import settings
+
+# --- IPv4-only DNS resolution for SMTP -------------------------------------
+# Render's free-tier network doesn't route outbound IPv6, but smtp.gmail.com
+# resolves to both IPv4 and IPv6 addresses. Python's socket layer tries
+# whatever getaddrinfo() returns first, which can be the IPv6 one, causing
+# "[Errno 101] Network is unreachable". This forces IPv4 only, for every
+# socket connection made by smtplib (and anything else in this process).
+_orig_getaddrinfo = socket.getaddrinfo
+
+
+def _ipv4_only_getaddrinfo(host, port, family=0, type=0, proto=0, flags=0):
+    return _orig_getaddrinfo(host, port, socket.AF_INET, type, proto, flags)
+
+
+socket.getaddrinfo = _ipv4_only_getaddrinfo
+# ---------------------------------------------------------------------------
 
 
 def send_reset_email(to_email: str, reset_link: str):
@@ -48,7 +65,7 @@ If you didn't request this, you can safely ignore this email.
     msg.attach(MIMEText(text_body, "plain"))
     msg.attach(MIMEText(html_body, "html"))
 
-    with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT) as server:
+    with smtplib.SMTP(settings.EMAIL_HOST, settings.EMAIL_PORT, timeout=15) as server:
         server.starttls()
         server.login(email_user, app_password)
         server.sendmail(email_user, to_email, msg.as_string())
