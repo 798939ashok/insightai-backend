@@ -1,107 +1,53 @@
-import smtplib
-import traceback
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
+import resend
 
 from app.utils.config import settings
 
+resend.api_key = settings.RESEND_API_KEY
+
 
 def send_reset_email(to_email: str, reset_link: str):
-    """Send password reset email via Gmail SMTP."""
+    """Sends a password reset email via the Resend HTTPS API.
 
-    if not settings.EMAIL_USER or not settings.EMAIL_APP_PASSWORD:
-        raise RuntimeError(
-            "EMAIL_USER or EMAIL_APP_PASSWORD is not configured."
-        )
+    We switched away from Gmail SMTP because Render's free tier blocks
+    outbound SMTP ports (25/465/587) at the network level, which caused
+    connections to Gmail to hang and eventually time out. Resend's API
+    works over plain HTTPS (port 443), which is never blocked.
 
-    email_user = settings.EMAIL_USER.strip()
-    app_password = settings.EMAIL_APP_PASSWORD.strip().replace(" ", "")
+    Raises if RESEND_API_KEY isn't configured or if sending fails, so the
+    caller can decide how to handle that (e.g. log it without leaking to
+    the user whether the account exists).
+    """
+    if not settings.RESEND_API_KEY:
+        raise RuntimeError("Email is not configured (RESEND_API_KEY missing in .env)")
 
-    msg = MIMEMultipart("alternative")
-    msg["Subject"] = "Reset your InsightAI Password"
-    msg["From"] = email_user
-    msg["To"] = to_email
-
-    text = f"""
-Hi,
+    text_body = f"""Hi,
 
 We received a request to reset your InsightAI password.
 
-Reset Link:
+Reset your password here (this link expires in 30 minutes):
 {reset_link}
 
-This link expires in 30 minutes.
+If you didn't request this, you can safely ignore this email.
 
-If you didn't request this, please ignore this email.
-
-Thanks,
-InsightAI Team
+— InsightAI
 """
 
-    html = f"""
-    <html>
-      <body style="font-family: Arial, sans-serif;">
-        <h2>Reset your InsightAI Password</h2>
-
-        <p>We received a request to reset your password.</p>
-
-        <p>
-            <a href="{reset_link}"
-               style="background:#0D9488;
-                      color:white;
-                      padding:12px 20px;
-                      text-decoration:none;
-                      border-radius:6px;">
-                Reset Password
-            </a>
-        </p>
-
-        <p>This link expires in <b>30 minutes</b>.</p>
-
-        <p>If you didn't request this, simply ignore this email.</p>
-
-        <br>
-
-        <p>Thanks,<br>InsightAI Team</p>
-      </body>
-    </html>
+    html_body = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 480px; margin: 0 auto;">
+      <h2 style="color:#0D9488;">Reset your InsightAI password</h2>
+      <p>We received a request to reset your password. This link expires in 30 minutes.</p>
+      <p style="margin: 24px 0;">
+        <a href="{reset_link}" style="background:#0D9488;color:#fff;padding:12px 20px;
+           border-radius:8px;text-decoration:none;font-weight:bold;">Reset Password</a>
+      </p>
+      <p style="color:#64748B;font-size:13px;">If you didn't request this, you can safely ignore this email.</p>
+    </div>
     """
 
-    msg.attach(MIMEText(text, "plain"))
-    msg.attach(MIMEText(html, "html"))
-
-    try:
-        print("Connecting to Gmail SMTP...")
-
-        server = smtplib.SMTP(
-            settings.EMAIL_HOST,
-            settings.EMAIL_PORT,
-            timeout=30
-        )
-
-        server.ehlo()
-
-        print("Starting TLS...")
-        server.starttls()
-
-        server.ehlo()
-
-        print("Logging in...")
-        server.login(email_user, app_password)
-
-        print("Sending email...")
-        server.sendmail(
-            email_user,
-            to_email,
-            msg.as_string()
-        )
-
-        print(f"Email sent successfully to {to_email}")
-
-        server.quit()
-
-    except Exception:
-        print("========== EMAIL ERROR ==========")
-        traceback.print_exc()
-        print("================================")
-        raise
+    resend.Emails.send({
+        "from": settings.RESEND_FROM_EMAIL,
+        "to": [to_email],
+        "subject": "Reset your InsightAI password",
+        "text": text_body,
+        "html": html_body,
+    })
