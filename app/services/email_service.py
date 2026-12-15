@@ -1,8 +1,4 @@
-import resend
-
 from app.utils.config import settings
-
-resend.api_key = settings.RESEND_API_KEY
 
 
 def send_reset_email(to_email: str, reset_link: str):
@@ -19,6 +15,13 @@ def send_reset_email(to_email: str, reset_link: str):
     """
     if not settings.RESEND_API_KEY:
         raise RuntimeError("Email is not configured (RESEND_API_KEY missing in .env)")
+
+    try:
+        import resend
+    except ModuleNotFoundError as e:
+        raise RuntimeError("Missing dependency 'resend'. Install with: pip install resend") from e
+
+    resend.api_key = settings.RESEND_API_KEY
 
     text_body = f"""Hi,
 
