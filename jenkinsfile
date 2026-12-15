@@ -4,7 +4,7 @@ pipeline{
     stages {
         stage('1.chekout code'){
             steps{
-                git branch: 'main',url: ''
+                git branch: 'main',url: 'https://github.com/798939ashok/insightai-backend.git'
 
             }
         }
