@@ -15,7 +15,7 @@ pipeline{
         }
         stage('3.image scanning'){
             steps{
-                sh 'trivy image insightaifrontend'
+                sh 'docker trivy image insightaifrontend'
             }
         }
         stage('4.container running'){
