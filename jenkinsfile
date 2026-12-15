@@ -1,0 +1,38 @@
+pipeline{
+    agent:any
+
+    stages {
+        stage('1.chekout code'){
+            steps{
+                git branch: 'main',url: ''
+
+            }
+        }
+        stage('2.image build'){
+        steps{
+            sh 'docker build -t insightaifrontend .'
+        }
+        }
+        stage('3.image scanning'){
+            steps{
+                sh 'trivy image insightaifrontend'
+            }
+        }
+        stage('4.container running'){
+            steps{
+                sh 'docker run -d -p 3000:80 --name insightaifrontend insightaifrontend'
+            }
+        }
+
+    }
+    post{
+        success{
+            echo 'build success'
+        }
+        failure{
+            echo 'build failed'
+        }
+    
+
+    }
+}
