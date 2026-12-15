@@ -1,4 +1,8 @@
+<<<<<<< HEAD:Jenkinsfile
 pipeline{
+=======
+pipeline {
+>>>>>>> 6d30c92 (updated):jenkinsfile
     agent any
 
     stages {
