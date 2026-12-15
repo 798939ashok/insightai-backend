@@ -1,5 +1,5 @@
 pipeline{
-    agent:any
+    agent any
 
     stages {
         stage('1.chekout code'){
